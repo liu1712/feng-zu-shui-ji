@@ -1,0 +1,375 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>随机分组工具</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif;
+    background: #f0f2f5;
+    color: #1a1a2e;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px;
+  }
+  .app { max-width: 960px; width: 100%; }
+  h1 { font-size: 28px; font-weight: 700; margin-bottom: 4px; letter-spacing: -0.3px; }
+  .subtitle { color: #666; margin-bottom: 28px; font-size: 14px; }
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .card-title { font-size: 15px; font-weight: 600; margin-bottom: 14px; color: #333; }
+  textarea {
+    width: 100%; height: 160px;
+    border: 1.5px solid #d9d9d9; border-radius: 8px;
+    padding: 12px 14px; font-size: 14px; font-family: inherit;
+    resize: vertical; transition: border-color 0.2s; line-height: 1.7;
+  }
+  textarea:focus { outline: none; border-color: #4f6ef7; box-shadow: 0 0 0 3px rgba(79,110,247,0.12); }
+  .textarea-hint { font-size: 12px; color: #999; margin-top: 6px; }
+  .tags {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin-top: 12px; min-height: 36px; padding: 4px 0;
+  }
+  .tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 20px;
+    font-size: 13px; background: #f0f2ff; color: #3a4fc0;
+    border: 1.5px solid #d0d6ff; cursor: pointer;
+    transition: all 0.2s; user-select: none;
+  }
+  .tag:hover { background: #e6eaff; }
+  .tag.leader { background: #fff7e6; border-color: #f5c542; color: #b8860b; }
+  .tag.leader::after { content: " 👑"; font-size: 12px; }
+  .tag .remove {
+    cursor: pointer; font-size: 14px; color: #999; line-height: 1; margin-left: 2px;
+  }
+  .tag .remove:hover { color: #e74c3c; }
+  .tags-empty { color: #bbb; font-size: 13px; padding: 6px 0; }
+  .controls-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+  .control-group { display: flex; flex-direction: column; gap: 4px; }
+  .control-group label { font-size: 12px; font-weight: 500; color: #666; }
+  .mode-select { display: flex; border: 1.5px solid #d9d9d9; border-radius: 8px; overflow: hidden; }
+  .mode-btn {
+    padding: 8px 18px; font-size: 13px; border: none; background: #fff;
+    cursor: pointer; color: #555; transition: all 0.15s; font-family: inherit;
+  }
+  .mode-btn:not(:last-child) { border-right: 1px solid #d9d9d9; }
+  .mode-btn.active { background: #4f6ef7; color: #fff; }
+  .mode-btn:hover:not(.active) { background: #f5f5f5; }
+  .num-input {
+    width: 80px; padding: 8px 10px;
+    border: 1.5px solid #d9d9d9; border-radius: 8px;
+    font-size: 14px; text-align: center; font-family: inherit;
+    transition: border-color 0.2s;
+  }
+  .num-input:focus { outline: none; border-color: #4f6ef7; box-shadow: 0 0 0 3px rgba(79,110,247,0.12); }
+  .btn-primary {
+    padding: 10px 32px; background: #4f6ef7; color: #fff;
+    border: none; border-radius: 8px; font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: background 0.2s, transform 0.1s; font-family: inherit; white-space: nowrap;
+  }
+  .btn-primary:hover { background: #3d5bd9; }
+  .btn-primary:active { transform: scale(0.97); }
+  .btn-primary:disabled { background: #b0b8d6; cursor: not-allowed; transform: none; }
+  .btn-secondary {
+    padding: 8px 16px; background: #f5f5f5; color: #555;
+    border: 1.5px solid #d9d9d9; border-radius: 8px;
+    font-size: 13px; cursor: pointer; transition: background 0.2s; font-family: inherit;
+  }
+  .btn-secondary:hover { background: #e8e8e8; }
+  .action-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+  .results { display: none; }
+  .results.visible { display: block; }
+  .results-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .results-header h2 { font-size: 18px; font-weight: 600; }
+  .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .group-card {
+    background: #fff; border-radius: 10px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    padding: 16px; border-top: 3px solid #4f6ef7;
+  }
+  .group-card .group-label {
+    font-size: 14px; font-weight: 600; margin-bottom: 10px;
+    color: #333; display: flex; align-items: center; gap: 6px;
+  }
+  .group-card .group-count { font-size: 12px; font-weight: 400; color: #999; margin-left: auto; }
+  .group-card ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+  .group-card li {
+    font-size: 13px; padding: 4px 8px; border-radius: 6px;
+    background: #fafafa; display: flex; align-items: center; gap: 6px;
+  }
+  .group-card li.leader-item { background: #fffdf0; font-weight: 500; }
+  .group-card li .leader-badge { font-size: 12px; }
+  .shuffle-anim { animation: shufflePop 0.5s ease; }
+  @keyframes shufflePop {
+    0% { transform: scale(1); }
+    30% { transform: scale(0.95); }
+    60% { transform: scale(1.05); }
+    100% { transform: scale(1); }
+  }
+  .toast {
+    position: fixed; bottom: 30px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #e74c3c; color: #fff; padding: 12px 24px;
+    border-radius: 8px; font-size: 14px;
+    opacity: 0; transition: all 0.3s ease;
+    pointer-events: none; z-index: 100;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  @media (max-width: 600px) {
+    body { padding: 16px 12px; }
+    .card { padding: 16px; }
+    .controls-row { flex-direction: column; align-items: stretch; }
+    .mode-select { width: 100%; }
+    .mode-btn { flex: 1; text-align: center; }
+    .groups { grid-template-columns: 1fr; }
+    .btn-primary { width: 100%; justify-content: center; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>随机分组</h1>
+  <p class="subtitle">输入名单，指定组长（可选），一键随机分组</p>
+
+  <div class="card">
+    <div class="card-title">📋 输入名单</div>
+    <textarea id="nameInput" placeholder="每行一个名字，例如：&#10;张三&#10;李四&#10;王五&#10;赵六&#10;……"></textarea>
+    <div class="textarea-hint">每行一个名字，粘贴后自动识别</div>
+    <div class="card-title" style="margin-top: 16px;">👤 姓名列表 <span style="font-weight:400;font-size:12px;color:#999;">（点击名字可设为 / 取消组长 👑）</span></div>
+    <div id="tagsContainer" class="tags"><span class="tags-empty">输入上方名单后自动生成</span></div>
+    <div class="action-row">
+      <button class="btn-secondary" onclick="clearAll()">清空</button>
+      <span style="flex:1;"></span>
+      <button class="btn-secondary" onclick="pasteExample()">粘贴示例</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">⚙️ 分组设置</div>
+    <div class="controls-row">
+      <div class="control-group">
+        <label>分组方式</label>
+        <div class="mode-select">
+          <button class="mode-btn active" data-mode="groups" onclick="setMode('groups')">分几组</button>
+          <button class="mode-btn" data-mode="size" onclick="setMode('size')">每组几人</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <label id="numLabel">组数</label>
+        <input class="num-input" id="numInput" type="number" min="1" max="999" value="3">
+      </div>
+      <div class="control-group" style="margin-left:auto;">
+        <button class="btn-primary" id="shuffleBtn" onclick="doShuffle()">🎲 随机分组</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card results" id="resultsCard">
+    <div class="results-header">
+      <h2>📊 分组结果</h2>
+      <button class="btn-secondary" onclick="doShuffle()">🔄 重新随机</button>
+    </div>
+    <div class="groups" id="groupsContainer"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let currentMode = 'groups';
+let names = [];
+let leaders = new Set();
+
+const COLORS = ['#4f6ef7', '#f5a623', '#2ecc71', '#e74c3c', '#9b59b6', '#1abc9c'];
+const nameInput = document.getElementById('nameInput');
+const tagsContainer = document.getElementById('tagsContainer');
+const numInput = document.getElementById('numInput');
+const numLabel = document.getElementById('numLabel');
+const groupsContainer = document.getElementById('groupsContainer');
+const resultsCard = document.getElementById('resultsCard');
+const shuffleBtn = document.getElementById('shuffleBtn');
+
+function parseNames() {
+  const raw = nameInput.value;
+  const items = raw.split('\n').map(s => s.trim()).filter(s => s.length > 0);
+  const oldLeaders = new Set(leaders);
+  leaders.clear();
+  for (const n of names) {
+    if (oldLeaders.has(n) && items.includes(n)) leaders.add(n);
+  }
+  names = items;
+  renderTags();
+}
+
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function renderTags() {
+  if (names.length === 0) {
+    tagsContainer.innerHTML = '<span class="tags-empty">输入上方名单后自动生成</span>';
+    return;
+  }
+  tagsContainer.innerHTML = names.map(n =>
+    '<span class="tag' + (leaders.has(n) ? ' leader' : '') + '" onclick="toggleLeader(\'' + n.replace(/'/g, "\\'") + '\')">'
+    + escapeHtml(n)
+    + '<span class="remove" onclick="event.stopPropagation();removeName(\'' + n.replace(/'/g, "\\'") + '\')">✕</span>'
+    + '</span>'
+  ).join('');
+}
+
+function toggleLeader(name) {
+  if (leaders.has(name)) leaders.delete(name); else leaders.add(name);
+  renderTags();
+}
+
+function removeName(name) {
+  names = names.filter(n => n !== name);
+  leaders.delete(name);
+  nameInput.value = names.join('\n');
+  renderTags();
+  if (names.length === 0) resultsCard.classList.remove('visible');
+}
+
+function clearAll() {
+  nameInput.value = '';
+  names = []; leaders.clear();
+  renderTags();
+  resultsCard.classList.remove('visible');
+}
+
+function pasteExample() {
+  nameInput.value = '张伟\n李娜\n王强\n刘洋\n陈静\n杨帆\n赵敏\n黄磊\n周涛\n吴迪\n徐明\n孙丽\n马超\n朱婷\n胡波\n林峰\n宋雨\n唐欣\n韩冰\n曹阳';
+  parseNames();
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  numLabel.textContent = mode === 'groups' ? '组数' : '每组人数';
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function doShuffle() {
+  parseNames();
+  const total = names.length;
+  if (total === 0) { showToast('请先输入名单'); return; }
+
+  const numVal = parseInt(numInput.value);
+  if (isNaN(numVal) || numVal < 1) { showToast('请输入有效的数字'); return; }
+
+  let numGroups, maxPerGroup;
+  if (currentMode === 'groups') {
+    numGroups = numVal;
+  } else {
+    maxPerGroup = numVal;
+    numGroups = Math.ceil(total / maxPerGroup);
+  }
+
+  if (numGroups > total) { showToast('组数不能超过人数'); return; }
+  if (numGroups < 1) { showToast('至少分 1 组'); return; }
+
+  const leaderList = names.filter(n => leaders.has(n));
+  const nonLeaderList = names.filter(n => !leaders.has(n));
+  const shuffledNonLeaders = shuffle(nonLeaderList);
+  const shuffledLeaders = shuffle(leaderList);
+
+  const groups = Array.from({ length: numGroups }, () => []);
+  for (let i = 0; i < shuffledLeaders.length; i++) {
+    groups[i % numGroups].push({ name: shuffledLeaders[i], leader: true });
+  }
+
+  let capacities;
+  if (maxPerGroup) {
+    capacities = groups.map(g => Math.max(0, maxPerGroup - g.length));
+  } else {
+    const remaining = nonLeaderList.length;
+    const base = Math.floor(remaining / numGroups);
+    let extra = remaining % numGroups;
+    capacities = groups.map(() => base + (extra-- > 0 ? 1 : 0));
+  }
+
+  let idx = 0;
+  let groupsLeft = capacities.filter(c => c > 0).length;
+  while (idx < shuffledNonLeaders.length && groupsLeft > 0) {
+    for (let g = 0; g < numGroups && idx < shuffledNonLeaders.length; g++) {
+      if (capacities[g] <= 0) continue;
+      groups[g].push({ name: shuffledNonLeaders[idx++], leader: false });
+      capacities[g]--;
+      if (capacities[g] === 0) groupsLeft--;
+    }
+  }
+
+  if (idx < shuffledNonLeaders.length && currentMode === 'size') {
+    while (idx < shuffledNonLeaders.length) {
+      const ng = [];
+      for (let s = 0; s < maxPerGroup && idx < shuffledNonLeaders.length; s++) {
+        ng.push({ name: shuffledNonLeaders[idx++], leader: false });
+      }
+      groups.push(ng);
+    }
+  }
+
+  shuffleBtn.classList.add('shuffle-anim');
+  setTimeout(() => shuffleBtn.classList.remove('shuffle-anim'), 500);
+
+  renderResults(groups);
+}
+
+function renderResults(groups) {
+  const hasLeaders = groups.some(g => g.some(p => p.leader));
+  const indexed = groups.map((g, i) => ({ group: g, origIdx: i }));
+  if (hasLeaders) {
+    indexed.sort((a, b) => (a.group.some(p => p.leader) ? 0 : 1) - (b.group.some(p => p.leader) ? 0 : 1));
+  }
+
+  groupsContainer.innerHTML = indexed.map(({ group, origIdx }) => {
+    const color = COLORS[origIdx % COLORS.length];
+    return '<div class="group-card" style="border-top-color:' + color + '">'
+      + '<div class="group-label">第 ' + (origIdx + 1) + ' 组<span class="group-count">共 ' + group.length + ' 人</span></div>'
+      + '<ul>' + group.map(p =>
+          p.leader
+            ? '<li class="leader-item"><span class="leader-badge">👑</span>' + escapeHtml(p.name) + '</li>'
+            : '<li>' + escapeHtml(p.name) + '</li>'
+        ).join('') + '</ul>'
+      + '</div>';
+  }).join('');
+
+  resultsCard.classList.add('visible');
+  resultsCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+nameInput.addEventListener('input', parseNames);
+nameInput.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); doShuffle(); }
+});
+</script>
+</body>
+</html>
